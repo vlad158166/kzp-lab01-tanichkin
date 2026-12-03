@@ -2,16 +2,18 @@ package ua.lpnu.kzp.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** Tests constructor invariants and immutable accessors of {@link ProjectTask}. */
+/** Tests legacy parsing and common invariants inherited by {@link DevelopmentTask}. */
 class ProjectTaskTest {
     @Test
     void storesEveryFieldOfValidTask() {
-        ProjectTask task = new ProjectTask("Підготувати звіт", "Танічкін В. О.", 8.5, 0, true);
+        ProjectTask task = new DevelopmentTask(
+                "Підготувати звіт", "Танічкін В. О.", 8.5, 0, true);
 
         assertEquals("Підготувати звіт", task.getTitle());
         assertEquals("Танічкін В. О.", task.getAssignee());
@@ -22,7 +24,7 @@ class ProjectTaskTest {
 
     @Test
     void acceptsZeroEstimateAndPriorityAsBoundaryValues() {
-        ProjectTask task = new ProjectTask("Планування", "Виконавець", 0.0, 0, false);
+        ProjectTask task = new DevelopmentTask("Планування", "Виконавець", 0.0, 0, false);
 
         assertEquals(0.0, task.getEstimateHours(), 0.0001);
         assertEquals(0, task.getPriority());
@@ -31,38 +33,38 @@ class ProjectTaskTest {
     @Test
     void rejectsNullOrBlankTextFields() {
         assertThrows(NullPointerException.class,
-                () -> new ProjectTask(null, "Виконавець", 1.0, 1, false));
+                () -> new DevelopmentTask(null, "Виконавець", 1.0, 1, false));
         assertThrows(IllegalArgumentException.class,
-                () -> new ProjectTask("   ", "Виконавець", 1.0, 1, false));
+                () -> new DevelopmentTask("   ", "Виконавець", 1.0, 1, false));
         assertThrows(NullPointerException.class,
-                () -> new ProjectTask("Задача", null, 1.0, 1, false));
+                () -> new DevelopmentTask("Задача", null, 1.0, 1, false));
         assertThrows(IllegalArgumentException.class,
-                () -> new ProjectTask("Задача", "\t", 1.0, 1, false));
+                () -> new DevelopmentTask("Задача", "\t", 1.0, 1, false));
     }
 
     @Test
     void rejectsInvalidNumericInvariants() {
         assertThrows(IllegalArgumentException.class,
-                () -> new ProjectTask("Задача", "Виконавець", -0.1, 0, false));
+                () -> new DevelopmentTask("Задача", "Виконавець", -0.1, 0, false));
         assertThrows(IllegalArgumentException.class,
-                () -> new ProjectTask("Задача", "Виконавець", Double.NaN, 0, false));
+                () -> new DevelopmentTask("Задача", "Виконавець", Double.NaN, 0, false));
         assertThrows(IllegalArgumentException.class,
-                () -> new ProjectTask("Задача", "Виконавець",
+                () -> new DevelopmentTask("Задача", "Виконавець",
                         Double.POSITIVE_INFINITY, 0, false));
         assertThrows(IllegalArgumentException.class,
-                () -> new ProjectTask("Задача", "Виконавець", 1.0, -1, false));
+                () -> new DevelopmentTask("Задача", "Виконавець", 1.0, -1, false));
     }
 
     @Test
     void formatsFractionalEstimateWithLocaleRoot() {
-        ProjectTask task = new ProjectTask("Задача", "Виконавець", 8.5, 2, true);
+        ProjectTask task = new DevelopmentTask("Задача", "Виконавець", 8.5, 2, true);
 
         assertEquals("Задача; виконавець: Виконавець; оцінка: 8.50; пріоритет: 2; виконано: true",
                 task.toString());
     }
 
     @Test
-    void fromCsvCreatesTaskAndPreservesParsedFields() {
+    void legacyFromCsvCreatesDevelopmentTaskAndPreservesParsedFields() {
         ProjectTask task = ProjectTask.fromCsv("Розробити авторизацію;Іван Петренко;8.5;3;true");
 
         assertEquals("Розробити авторизацію", task.getTitle());
@@ -70,6 +72,8 @@ class ProjectTaskTest {
         assertEquals(8.5, task.getEstimateHours(), 0.0001);
         assertEquals(3, task.getPriority());
         assertTrue(task.isDone());
+        assertInstanceOf(DevelopmentTask.class, task);
+        assertEquals(TaskKind.DEVELOPMENT, task.getTaskKind());
     }
 
     @Test
@@ -131,5 +135,39 @@ class ProjectTaskTest {
                 () -> ProjectTask.fromCsv("Задача;Виконавець;1.0;2;yes"));
 
         assertEquals("поле done має містити true або false", invalidDone.getMessage());
+    }
+
+    @Test
+    void fromCsvCreatesExplicitTestingTaskFromSixthField() {
+        ProjectTask task = ProjectTask.fromCsv(
+                "Протестувати API;Андрій Мельник;6.5;1;false; testing ");
+
+        assertInstanceOf(TestingTask.class, task);
+        assertEquals(TaskKind.TESTING, task.getTaskKind());
+        assertEquals("Протестувати API", task.getTitle());
+        assertEquals(6.5, task.getEstimateHours(), 0.0001);
+    }
+
+    @Test
+    void fromCsvCreatesExplicitDevelopmentTaskFromSixthFieldIgnoringCase() {
+        ProjectTask task = ProjectTask.fromCsv(
+                "Реалізувати API;Ірина;8.0;3;true;development");
+
+        assertInstanceOf(DevelopmentTask.class, task);
+        assertEquals(TaskKind.DEVELOPMENT, task.getTaskKind());
+    }
+
+    @Test
+    void fromCsvRejectsInvalidOrBlankTaskKindAndSevenFields() {
+        IllegalArgumentException invalidKind = assertThrows(IllegalArgumentException.class,
+                () -> ProjectTask.fromCsv("Задача;Виконавець;1.0;2;true;review"));
+        IllegalArgumentException blankKind = assertThrows(IllegalArgumentException.class,
+                () -> ProjectTask.fromCsv("Задача;Виконавець;1.0;2;true;"));
+        IllegalArgumentException tooMany = assertThrows(IllegalArgumentException.class,
+                () -> ProjectTask.fromCsv("Задача;Виконавець;1.0;2;true;TESTING;extra"));
+
+        assertEquals("поле taskKind має містити DEVELOPMENT або TESTING", invalidKind.getMessage());
+        assertEquals("поле taskKind має містити DEVELOPMENT або TESTING", blankKind.getMessage());
+        assertEquals("очікується 5 або 6 полів", tooMany.getMessage());
     }
 }

@@ -12,7 +12,7 @@ import ua.lpnu.kzp.model.ProjectTask;
 import ua.lpnu.kzp.report.ProjectReportFormatter;
 
 /**
- * Runs Lab 02 processing: reads typed project tasks from a CSV file, calculates metrics, formats a
+ * Runs Lab 03 processing: reads typed project tasks from a CSV file, calculates metrics, formats a
  * report, prints it to the console, and writes it to a file. It supports {@code --help},
  * {@code --version}, {@code --input <file>}, and {@code --output <file>}.
  */

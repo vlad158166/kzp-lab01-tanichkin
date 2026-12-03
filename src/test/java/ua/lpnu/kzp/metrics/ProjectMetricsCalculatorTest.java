@@ -6,6 +6,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import ua.lpnu.kzp.model.EstimatePriority;
 import ua.lpnu.kzp.model.ProjectTask;
+import ua.lpnu.kzp.model.TestingTask;
 
 /** Tests metrics calculated from valid project-task objects. */
 class ProjectMetricsCalculatorTest {
@@ -66,6 +67,20 @@ class ProjectMetricsCalculatorTest {
     void calculatesEmptyAveragePriorityAsZero() {
         assertEquals(0.0, ProjectMetricsCalculator.averagePriority(new EstimatePriority(0.0, 0), 0),
                 0.0001);
+    }
+
+    @Test
+    void calculatesAveragePriorityScoreThroughPolymorphicMethod() {
+        List<ProjectTask> tasks = List.of(
+                ProjectTask.fromCsv("Реалізувати API;Ірина;8.0;3;false"),
+                new TestingTask("Перевірити API", "Олег", 2.0, 3, false));
+
+        assertEquals(4.0, ProjectMetricsCalculator.averagePriorityScore(tasks), 0.0001);
+    }
+
+    @Test
+    void calculatesEmptyAveragePriorityScoreAsZero() {
+        assertEquals(0.0, ProjectMetricsCalculator.averagePriorityScore(List.of()), 0.0001);
     }
 
     @Test

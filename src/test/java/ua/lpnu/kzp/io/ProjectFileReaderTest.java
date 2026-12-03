@@ -12,6 +12,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import ua.lpnu.kzp.model.ProjectTask;
+import ua.lpnu.kzp.model.TaskKind;
 
 /** Tests UTF-8 reading into typed tasks and row-numbered errors. */
 class ProjectFileReaderTest {
@@ -31,6 +32,21 @@ class ProjectFileReaderTest {
         assertEquals("Розробити авторизацію", tasks.getFirst().getTitle());
         assertEquals("Олена Коваль", tasks.getLast().getAssignee());
         assertTrue(errors.isEmpty());
+    }
+
+    @Test
+    void readsExplicitTestingTaskAndContinuesAfterInvalidTaskKind() throws IOException {
+        List<String> errors = new ArrayList<>();
+        List<ProjectTask> tasks = ProjectFileReader.readTasks(writeLines(
+                "Протестувати API;Андрій;2.0;3;false;TESTING",
+                "Невідомий тип;Олег;1.0;1;false;REVIEW",
+                FIRST_VALID_ROW), errors);
+
+        assertEquals(2, tasks.size());
+        assertEquals(TaskKind.TESTING, tasks.getFirst().getTaskKind());
+        assertEquals(TaskKind.DEVELOPMENT, tasks.getLast().getTaskKind());
+        assertEquals(List.of("Рядок 2: поле taskKind має містити DEVELOPMENT або TESTING"),
+                errors);
     }
 
     @Test

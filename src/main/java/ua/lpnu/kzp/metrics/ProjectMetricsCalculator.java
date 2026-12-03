@@ -50,6 +50,26 @@ public final class ProjectMetricsCalculator {
     }
 
     /**
+     * Calculates the mean subtype-specific priority score through the common task contract.
+     *
+     * <p>This method is intentionally separate from {@link #averagePriority(EstimatePriority,
+     * int)} so the established Lab 02 report continues to use the base priority metric.</p>
+     *
+     * @param tasks validated project tasks of any concrete subtype
+     * @return mean polymorphic priority score, or {@code 0.0} when there are no tasks
+     */
+    public static double averagePriorityScore(List<ProjectTask> tasks) {
+        if (tasks.isEmpty()) {
+            return 0.0;
+        }
+        double totalScore = 0.0;
+        for (ProjectTask task : tasks) {
+            totalScore += task.calculatePriorityScore();
+        }
+        return totalScore / tasks.size();
+    }
+
+    /**
      * Counts completed tasks from already validated project-task objects.
      *
      * @param tasks validated project tasks
