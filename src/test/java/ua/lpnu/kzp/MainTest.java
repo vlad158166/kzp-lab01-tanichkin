@@ -23,6 +23,7 @@ class MainTest {
 
         assertTrue(output.contains("Використання"));
         assertTrue(output.contains("--input <файл>"));
+        assertTrue(output.contains("--export-csv <файл>"));
     }
 
     @Test
@@ -56,6 +57,13 @@ class MainTest {
     }
 
     @Test
+    void reportsMissingExportCsvValueWithoutException() {
+        String error = captureStandardError("--export-csv");
+
+        assertTrue(error.contains("після --export-csv очікується шлях"));
+    }
+
+    @Test
     void reportsUnknownArgumentWithoutProcessingFiles() {
         String error = captureStandardError("--abc");
 
@@ -72,6 +80,24 @@ class MainTest {
 
         assertTrue(Files.exists(output));
         assertTrue(Files.readString(output, StandardCharsets.UTF_8)
+                .contains("Кількість коректних записів: 5"));
+    }
+
+    @Test
+    void exportsValidTasksAsLab05RecordsWithoutChangingTheReportFile() throws IOException {
+        Path input = createReferenceInput();
+        Path report = tempDir.resolve("report.txt");
+        Path csv = tempDir.resolve("records.csv");
+
+        String console = captureStandardOutput("--input", input.toString(), "--output",
+                report.toString(), "--export-csv", csv.toString());
+
+        assertTrue(console.contains("Кількість коректних записів: 5"));
+        assertTrue(console.contains("Відновлених записів: 5"));
+        assertTrue(console.contains("Round-trip: true"));
+        assertEquals("виконавець,години,назва,пріоритет,статус",
+                Files.readAllLines(csv, StandardCharsets.UTF_8).get(0));
+        assertTrue(Files.readString(report, StandardCharsets.UTF_8)
                 .contains("Кількість коректних записів: 5"));
     }
 
