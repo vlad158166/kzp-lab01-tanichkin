@@ -1,10 +1,37 @@
-# Кросплатформні засоби програмування — лабораторна робота №4
+# Кросплатформні засоби програмування — лабораторна робота №5
 
-## «ПОТОКОВА ОБРОБКА ДАНИХ У JAVA-ПРОЄКТІ»
+## «ПАРАМЕТРИЗОВАНЕ СХОВИЩЕ, ВИНЯТКИ Й CSV-ЕКСПОРТ У JAVA-ПРОЄКТІ»
 
-Варіант 22 — «Проєктні задачі». Lab 04 продовжує той самий Java 21 Maven-проєкт і
-публічний репозиторій після Lab 03. Предметна модель, CSV і встановлений зовнішній звіт
-не змінюються; циклові числові обчислення замінено декларативними Stream API-запитами.
+Варіант 22 — «Проєктні задачі». Lab 05 продовжує Java 21 Maven-проєкт після Lab 04.
+Попередня поліморфна модель, Stream API-запити і текстовий report сумісні; нова частина
+додає типобезпечне сховище, runtime-анотації, UTF-8 CSV export/import та round-trip.
+
+## Lab 05: persistence CSV
+
+| Компонент | Відповідальність |
+|---|---|
+| `Repository<T>` | `add`, незмінний знімок `all`, пошук `find(Predicate<? super T>)` |
+| `DataStorageException` | checked помилка з повідомленням і `cause` |
+| `@CsvColumn` | runtime-метадані CSV-заголовка |
+| `CsvExporter` / `CsvParser` | універсальний reflection export та multiline import |
+| `ProjectTaskRecordStorage` | предметні UTF-8 import, header validation і round-trip |
+
+Методичний `ProjectTaskRecord` має рівно п'ять полів: `name`, `assignee`,
+`estimatedHours`, `status`, `priority`. Через детерміноване сортування Java-імен
+фактичний заголовок є таким:
+
+```text
+виконавець,години,назва,пріоритет,статус
+```
+
+`status` зберігає `DONE` або `IN_PROGRESS` і відображає попереднє поле `done`.
+`taskKind` не серіалізується, бо в обов'язковому п'ятиколонковому форматі для нього
+немає стовпця; попередня поліморфна модель зберігається для Lab 04 Stream API.
+
+Використайте `--export-csv <файл>`, щоб експортувати валідні задачі, імпортувати їх
+назад і побачити `Round-trip: true`. Без цього параметра зовнішній звіт Lab 01–04 не
+змінюється. Дані для демонстрації: `data/lab05-demo.csv`, `lab05-invalid.csv`,
+`lab05-empty.csv`.
 
 ## Модель і сумісність
 
@@ -61,6 +88,15 @@ Windows PowerShell:
 java -jar .\target\kzp-lab01-tanichkin-1.0.0.jar
 ```
 
+Експорт Lab 05 у PowerShell:
+
+```powershell
+java -jar .\target\kzp-lab01-tanichkin-1.0.0.jar `
+  --input .\data\input.csv `
+  --output .\out\report.txt `
+  --export-csv .\out\lab05-project-tasks.csv
+```
+
 macOS / Ubuntu:
 
 ```bash
@@ -69,6 +105,8 @@ macOS / Ubuntu:
 ./mvnw package
 java -jar target/kzp-lab01-tanichkin-1.0.0.jar
 ```
+
+AI usage disclosure для Lab 05: `ai/LAB_05_AI_USAGE.md`.
 
 ## Перевірки
 
