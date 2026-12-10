@@ -1,91 +1,56 @@
-# Кросплатформні засоби програмування — лабораторна робота №3
+# Кросплатформні засоби програмування — лабораторна робота №4
 
-## «СПАДКУВАННЯ, ІНТЕРФЕЙСИ Й ПОЛІМОРФІЗМ У JAVA-ПРОЄКТІ»
+## «ПОТОКОВА ОБРОБКА ДАНИХ У JAVA-ПРОЄКТІ»
 
-Варіант 22 — «Проєктні задачі». Проєкт продовжує Lab 02: зберігає Java 21, Maven Wrapper,
-UTF-8 CSV, чотири зовнішні показники, executable JAR та кросплатформну інфраструктуру.
-Внутрішня модель змінена з одного concrete класу на ієрархію.
+Варіант 22 — «Проєктні задачі». Lab 04 продовжує той самий Java 21 Maven-проєкт і
+публічний репозиторій після Lab 03. Предметна модель, CSV і встановлений зовнішній звіт
+не змінюються; циклові числові обчислення замінено декларативними Stream API-запитами.
 
-```text
-abstract ProjectTask
-  ├── DevelopmentTask
-  └── TestingTask
+## Модель і сумісність
 
-TaskKind: DEVELOPMENT | TESTING
-```
-
-## Модель і поліморфізм
-
-`ProjectTask` зберігає спільний immutable стан: `title`, `assignee`, `estimateHours`,
-`priority`, `done`. Спільна static validation виконується до `super(...)`, а protected
-constructor лише записує вже перевірений immutable стан. Підтипи не дублюють поля або
-validation; такий порядок також проходить перевірку SpotBugs constructor safety.
-
-| Підтип | `TaskKind` | `calculatePriorityScore()` |
-|---|---|---|
-| `DevelopmentTask` | `DEVELOPMENT` | `priority + estimateHours / 8.0` |
-| `TestingTask` | `TESTING` | `priority + 1.0`, лише коли задача не виконана |
-
-`calculatePriorityScore()` є окремою поліморфною операцією. Звіт Lab 02 і надалі
-розраховує середній базовий `priority`, тому його встановлені чотири показники не змінюються.
-`ProjectMetricsCalculator.averagePriorityScore(...)` демонструє обробку різних підтипів через
-`List<ProjectTask>` без `instanceof` або `switch` у metrics/reporting layer.
-
-Логічна рівність визначається concrete subtype і всіма immutable доменними полями. Тому два
-ідентичні `DevelopmentTask` мають однакові `equals`/`hashCode` та не дублюються в `HashSet`,
-а `DevelopmentTask` і `TestingTask` з однаковими спільними полями не є рівними.
-
-## CSV
-
-Збережено legacy-формат Lab 02:
+`ProjectTask` є abstract immutable базовим класом, а `DevelopmentTask` і `TestingTask`
+— concrete subtype. `TaskKind` задає фіксовану категорію. CSV підтримує legacy five-field
+format і six-field format з explicit `taskKind`:
 
 ```text
 title;assignee;estimateHours;priority;done
-```
-
-Такий рядок сумісно створює `DevelopmentTask`.
-
-Новий явний формат містить шосте поле:
-
-```text
 title;assignee;estimateHours;priority;done;taskKind
 ```
 
-`taskKind` приймає тільки `DEVELOPMENT` або `TESTING` після `trim()` без урахування регістру.
-Неправильний рядок не створює частковий об'єкт: reader додає номер рядка та причину до errors,
-а коректні записи продовжують оброблятися.
+Для контрольного `data/input.csv` зовнішній звіт і надалі має 5 коректних записів,
+27.50 годин, середній базовий пріоритет 3.00 та 3 виконані задачі.
 
-| Поле | Правило |
-|---|---|
-| `title`, `assignee` | непорожні після `trim()` |
-| `estimateHours` | finite `double`, не менше за 0 |
-| `priority` | `int`, не менше за 0 |
-| `done` | тільки `true`/`false`, без урахування регістру |
-| `taskKind` | для 6 полів: `DEVELOPMENT`/`TESTING`, без урахування регістру |
+## Stream API-запити Lab 04
 
-`data/input.csv` — незмінний контрольний набір Lab 02: 5 правильних і 6 неправильних рядків.
-Для демонстрації двох підтипів призначено `data/lab03-demo.csv`: три валідні записи, один
-неправильний `taskKind` і одне некоректне числове значення.
+`ProjectTaskStreamQueries` містить чисті запити до `List<ProjectTask>`; вони не форматують
+консольний текст і не змінюють вхідну колекцію.
+
+| Метод | Stream API | Результат |
+|---|---|---|
+| `unfinishedTasks` | `filter` | невиконані задачі |
+| `taskTitles` | `map` | назви задач у порядку входу |
+| `estimateHoursByAssignee` | `groupingBy` + `summingDouble` | години за виконавцем |
+| `estimateHoursStatistics` | `summarizingDouble` | count, sum, min, max, average годин |
+| `topTasksByPriorityAndEstimate` | `sorted` + `limit` | top-N: пріоритет ↓, години ↑ за рівного пріоритету |
+| `findFirstByTitle` | `filter` + `findFirst` | `Optional<ProjectTask>` |
+
+Від'ємний `limit` відхиляється, `limit(0)` повертає порожній список, а завеликий limit
+повертає всі доступні задачі. Якщо назву не знайдено, пошук повертає `Optional.empty()`.
 
 ## Потік даних
 
 ```text
-UTF-8 CSV
-→ ProjectTask.fromCsv
-→ DevelopmentTask / TestingTask
-→ List<ProjectTask>
-→ ProjectMetricsCalculator
-→ ProjectReportFormatter
-→ console + UTF-8 report file
+UTF-8 CSV → ProjectTask.fromCsv → List<ProjectTask>
+        → Stream API query / standard metrics → formatter → console + UTF-8 file
 ```
 
-`ProjectFileReader` відповідає лише за I/O і row-level errors; factory — за CSV-to-model;
-metrics — за числа; formatter — за текст; writer — за файл. Відмінна поведінка підтипів
-знаходиться в їхніх override-методах, а не в центральному розгалуженні processing/reporting.
+`ProjectFileReader` відповідає за I/O і row-level errors, `ProjectTask.fromCsv` — за
+CSV-to-model, `ProjectTaskStreamQueries` та `ProjectMetricsCalculator` — за чисті
+обчислення, а `ProjectReportFormatter` — за established external report.
 
-## Збірка, тестування і запуск
+## Збірка і запуск
 
-Потрібна Java 21. Maven Wrapper усуває потребу в системному Maven.
+Потрібна Java 21. Maven Wrapper завантажує потрібний Maven автоматично.
 
 Windows PowerShell:
 
@@ -105,34 +70,12 @@ macOS / Ubuntu:
 java -jar target/kzp-lab01-tanichkin-1.0.0.jar
 ```
 
-Демонстрація Lab 03 після package:
+## Перевірки
 
-```text
-java -jar target/kzp-lab01-tanichkin-1.0.0.jar \
-  --input data/lab03-demo.csv --output out/lab03-demo-report.txt
-```
+JUnit покриває п'ять Stream API-запитів, Optional-пошук, порожній вхід, duplicate title,
+граничні значення limit, second comparator criterion і відсутність мутації source list.
+Попередні Lab 01–03 regression tests залишаються в наборі. `verify` запускає SpotBugs,
+а `package` створює executable shaded JAR.
 
-Команда формує для demo CSV 3 коректні записи, 14.00 годин, середній базовий пріоритет 2.67,
-1 виконану задачу і 2 row-level errors. Default input зберігає reference values Lab 02:
-`5`, `27.50`, `3.00`, `3`.
-
-## Тести та quality checks
-
-JUnit тести покривають validation, legacy та six-field parsing, обидва subtype, enum,
-поліморфний score, empty list, row-level continuation, equality/hashCode та `HashSet`.
-`mvnw verify` також запускає SpotBugs; `package` створює executable JAR через Maven Shade.
-
-У Codex Cloud поточна Maven/JUnit перевірка не завершилася, оскільки DNS не резолвив
-`repo.maven.apache.org`. Це не видається за PASS. Реально виконані supplementary checks
-зафіксовані в `../../EXECUTION_EVIDENCE.md`: direct compilation production sources з
-`-Xlint:all -Werror`, запуск default reference pipeline і запуск Lab 03 demo pipeline.
-
-## Git/GitHub і AI
-
-Lab 03 продовжує той самий public repository `vlad158166/kzp-lab01-tanichkin`. Реальні
-Issues, PR, three-OS GitHub Actions, artifacts і tag створюються тільки на фінальному
-workflow етапі; жодні номери або результати тут не вигадані.
-
-AI був використаний як консультант і помічник з проєктування, малих implementation
-checkpoints, тестів, документації та валідації. Прийняті рішення, межі та фактичні результати
-наведено в `../../AI_USAGE_LOG.md`. Студент повинен уміти пояснити кожен рядок коду.
+Фактичні локальні та GitHub Actions результати додаються до документації тільки після
+реальних запусків. AI usage disclosure збережено у `ai/LAB_04_AI_USAGE.md`.

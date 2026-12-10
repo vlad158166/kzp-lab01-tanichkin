@@ -26,13 +26,9 @@ public final class ProjectMetricsCalculator {
      * @return immutable aggregate used for report metrics
      */
     public static EstimatePriority calculateEstimatePriority(List<ProjectTask> tasks) {
-        double totalEstimateHours = 0.0;
-        int totalPriority = 0;
-        for (ProjectTask task : tasks) {
-            totalEstimateHours += task.getEstimateHours();
-            totalPriority += task.getPriority();
-        }
-        return new EstimatePriority(totalEstimateHours, totalPriority);
+        return new EstimatePriority(
+                tasks.stream().mapToDouble(ProjectTask::getEstimateHours).sum(),
+                tasks.stream().mapToInt(ProjectTask::getPriority).sum());
     }
 
     /**
@@ -59,14 +55,10 @@ public final class ProjectMetricsCalculator {
      * @return mean polymorphic priority score, or {@code 0.0} when there are no tasks
      */
     public static double averagePriorityScore(List<ProjectTask> tasks) {
-        if (tasks.isEmpty()) {
-            return 0.0;
-        }
-        double totalScore = 0.0;
-        for (ProjectTask task : tasks) {
-            totalScore += task.calculatePriorityScore();
-        }
-        return totalScore / tasks.size();
+        return tasks.stream()
+                .mapToDouble(ProjectTask::calculatePriorityScore)
+                .average()
+                .orElse(0.0);
     }
 
     /**
@@ -76,12 +68,6 @@ public final class ProjectMetricsCalculator {
      * @return number of rows whose done value is {@code true}
      */
     public static int countDoneTasks(List<ProjectTask> tasks) {
-        int doneCount = 0;
-        for (ProjectTask task : tasks) {
-            if (task.isDone()) {
-                doneCount++;
-            }
-        }
-        return doneCount;
+        return Math.toIntExact(tasks.stream().filter(ProjectTask::isDone).count());
     }
 }
