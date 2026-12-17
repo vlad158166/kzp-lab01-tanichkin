@@ -76,5 +76,8 @@ python -m venv .venv-wheel
 ~~~
 
 Реально перевірено wheel 1.0.0: обидва способи запуску формують однаковий
-звіт; invalid.csv завершується кодом 2. Наступний checkpoint додасть повну
-документацію й GitHub CI.
+звіт; invalid.csv завершується кодом 2. GitHub Actions configuration запускає
+ці перевірки на Ubuntu, Windows і macOS; її фактичні результати фіксуються лише
+після запуску workflow.
+
+Повний опис лабораторної: [../REPORT.md](../REPORT.md).
