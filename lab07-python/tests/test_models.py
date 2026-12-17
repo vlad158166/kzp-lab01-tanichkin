@@ -1,6 +1,7 @@
 """Behavior tests for the Lab 07 object model."""
 
 import dataclasses
+import math
 
 import pytest
 
@@ -13,7 +14,7 @@ def test_hours_property_accepts_zero_and_updates_value() -> None:
     assert task.hours == 2.5
 
 
-@pytest.mark.parametrize("value", [-1, True, "2"])
+@pytest.mark.parametrize("value", [-1, True, "2", math.nan])
 def test_hours_property_rejects_invalid_values(value: object) -> None:
     task = DevelopmentTask("Plan", "Alice", 1, "done", 1)
     with pytest.raises(ValueError, match="hours"):
@@ -39,5 +40,6 @@ def test_subtypes_have_distinct_priority_scores() -> None:
 
 def test_frozen_summary_cannot_be_changed() -> None:
     summary = ReportSummary(0, frozenset(), (), 0.0, (), ())
+    assert summary == ReportSummary(0, frozenset(), (), 0.0, (), ())
     with pytest.raises(dataclasses.FrozenInstanceError):
         summary.count = 1  # type: ignore[misc]

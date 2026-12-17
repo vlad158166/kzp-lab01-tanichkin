@@ -25,3 +25,4 @@ build/
 dist/
 *.egg-info/
 lab06-python/reports/
+lab07-python/reports/
