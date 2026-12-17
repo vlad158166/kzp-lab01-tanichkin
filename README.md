@@ -1,119 +1,90 @@
-# Кросплатформні засоби програмування — лабораторна робота №5
+# Кросплатформні засоби програмування — лабораторна робота №6
 
-## «ПАРАМЕТРИЗОВАНЕ СХОВИЩЕ, ВИНЯТКИ Й CSV-ЕКСПОРТ У JAVA-ПРОЄКТІ»
+## Обробка даних засобами Python
 
-Варіант 22 — «Проєктні задачі». Lab 05 продовжує Java 21 Maven-проєкт після Lab 04.
-Попередня поліморфна модель, Stream API-запити і текстовий report сумісні; нова частина
-додає типобезпечне сховище, runtime-анотації, UTF-8 CSV export/import та round-trip.
+Варіант 22 — «Проєктні задачі». Реалізація Lab 06 є окремим Python-проєктом у теці
+[lab06-python](lab06-python/). Java-код попередніх лабораторних не змінюється.
 
-## Lab 05: persistence CSV
+## Вміст Lab 06
 
-| Компонент | Відповідальність |
-|---|---|
-| `Repository<T>` | `add`, незмінний знімок `all`, пошук `find(Predicate<? super T>)` |
-| `DataStorageException` | checked помилка з повідомленням і `cause` |
-| `@CsvColumn` | runtime-метадані CSV-заголовка |
-| `CsvExporter` / `CsvParser` | універсальний reflection export та multiline import |
-| `ProjectTaskRecordStorage` | предметні UTF-8 import, header validation і round-trip |
+~~~text
+lab06-python/
+├── data/                 демонстраційні та помилкові CSV-файли
+├── src/kzp_lab06/        loader, analysis, reporting, errors, cli, types
+├── tests/                pytest-тести
+├── pyproject.toml        метадані пакета та інструменти розробки
+└── README.md             інструкція запуску саме Python-проєкту
+~~~
 
-Методичний `ProjectTaskRecord` має рівно п'ять полів: `name`, `assignee`,
-`estimatedHours`, `status`, `priority`. Через детерміноване сортування Java-імен
-фактичний заголовок є таким:
+Вхідний CSV має точний заголовок:
 
-```text
-виконавець,години,назва,пріоритет,статус
-```
+~~~text
+name,assignee,hours,status,priority
+~~~
 
-`status` зберігає `DONE` або `IN_PROGRESS` і відображає попереднє поле `done`.
-`taskKind` не серіалізується, бо в обов'язковому п'ятиколонковому форматі для нього
-немає стовпця; попередня поліморфна модель зберігається для Lab 04 Stream API.
+Порожній файл з одним заголовком є коректним і дає порожній звіт. Для кожного рядка
+перевіряються обов’язкові текстові поля, невід’ємні `hours`, невід’ємний цілий
+`priority`; помилка містить номер рядка та назву поля.
 
-Використайте `--export-csv <файл>`, щоб експортувати валідні задачі, імпортувати їх
-назад і побачити `Round-trip: true`. Без цього параметра зовнішній звіт Lab 01–04 не
-змінюється. Дані для демонстрації: `data/lab05-demo.csv`, `lab05-invalid.csv`,
-`lab05-empty.csv`.
+## Обробка даних
 
-## Модель і сумісність
+Для варіанта 22 обираються незавершені задачі (`status != "done"`). Програма:
 
-`ProjectTask` є abstract immutable базовим класом, а `DevelopmentTask` і `TestingTask`
-— concrete subtype. `TaskKind` задає фіксовану категорію. CSV підтримує legacy five-field
-format і six-field format з explicit `taskKind`:
+- зберігає CSV-записи як `TypedDict`;
+- використовує список задач, множину виконавців і словник годин за виконавцями;
+- рахує сумарні години та виводить усі задачі з максимальним пріоритетом;
+- формує UTF-8 текстовий звіт.
 
-```text
-title;assignee;estimateHours;priority;done
-title;assignee;estimateHours;priority;done;taskKind
-```
+У модулі `analysis.py` застосовано функцію з параметром за замовчуванням,
+`*metrics` і `**labels`; дві операції побудови виконані через comprehensions.
 
-Для контрольного `data/input.csv` зовнішній звіт і надалі має 5 коректних записів,
-27.50 годин, середній базовий пріоритет 3.00 та 3 виконані задачі.
+## Локальний запуск
 
-## Stream API-запити Lab 04
+Потрібен Python 3.11 або новіший. Windows PowerShell:
 
-`ProjectTaskStreamQueries` містить чисті запити до `List<ProjectTask>`; вони не форматують
-консольний текст і не змінюють вхідну колекцію.
-
-| Метод | Stream API | Результат |
-|---|---|---|
-| `unfinishedTasks` | `filter` | невиконані задачі |
-| `taskTitles` | `map` | назви задач у порядку входу |
-| `estimateHoursByAssignee` | `groupingBy` + `summingDouble` | години за виконавцем |
-| `estimateHoursStatistics` | `summarizingDouble` | count, sum, min, max, average годин |
-| `topTasksByPriorityAndEstimate` | `sorted` + `limit` | top-N: пріоритет ↓, години ↑ за рівного пріоритету |
-| `findFirstByTitle` | `filter` + `findFirst` | `Optional<ProjectTask>` |
-
-Від'ємний `limit` відхиляється, `limit(0)` повертає порожній список, а завеликий limit
-повертає всі доступні задачі. Якщо назву не знайдено, пошук повертає `Optional.empty()`.
-
-## Потік даних
-
-```text
-UTF-8 CSV → ProjectTask.fromCsv → List<ProjectTask>
-        → Stream API query / standard metrics → formatter → console + UTF-8 file
-```
-
-`ProjectFileReader` відповідає за I/O і row-level errors, `ProjectTask.fromCsv` — за
-CSV-to-model, `ProjectTaskStreamQueries` та `ProjectMetricsCalculator` — за чисті
-обчислення, а `ProjectReportFormatter` — за established external report.
-
-## Збірка і запуск
-
-Потрібна Java 21. Maven Wrapper завантажує потрібний Maven автоматично.
-
-Windows PowerShell:
-
-```powershell
-.\mvnw.cmd test
-.\mvnw.cmd verify
-.\mvnw.cmd package
-java -jar .\target\kzp-lab01-tanichkin-1.0.0.jar
-```
-
-Експорт Lab 05 у PowerShell:
-
-```powershell
-java -jar .\target\kzp-lab01-tanichkin-1.0.0.jar `
-  --input .\data\input.csv `
-  --output .\out\report.txt `
-  --export-csv .\out\lab05-project-tasks.csv
-```
+~~~powershell
+cd lab06-python
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+pytest
+ruff check .
+ruff format --check .
+python -m kzp_lab06.cli data\input.csv reports\summary.txt
+~~~
 
 macOS / Ubuntu:
 
-```bash
-./mvnw test
-./mvnw verify
-./mvnw package
-java -jar target/kzp-lab01-tanichkin-1.0.0.jar
-```
+~~~bash
+cd lab06-python
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+pytest
+ruff check .
+ruff format --check .
+python -m kzp_lab06.cli data/input.csv reports/summary.txt
+~~~
 
-AI usage disclosure для Lab 05: `ai/LAB_05_AI_USAGE.md`.
+Код завершення `0` означає успіх, а `2` — очікувану помилку вхідних даних або запису
+звіту. Приклад помилкового входу: `data/invalid.csv`.
 
-## Перевірки
+## Wheel
 
-JUnit покриває п'ять Stream API-запитів, Optional-пошук, порожній вхід, duplicate title,
-граничні значення limit, second comparator criterion і відсутність мутації source list.
-Попередні Lab 01–03 regression tests залишаються в наборі. `verify` запускає SpotBugs,
-а `package` створює executable shaded JAR.
+~~~bash
+cd lab06-python
+python -m build --wheel
+python -m venv .venv-wheel
+# активуйте .venv-wheel і встановіть створений файл dist/*.whl
+python -m pip install --no-deps dist/kzp_lab06_tanichkin-1.0.0-py3-none-any.whl
+kzp-lab06 data/input.csv reports/installed-summary.txt
+~~~
 
-Фактичні локальні та GitHub Actions результати додаються до документації тільки після
-реальних запусків. AI usage disclosure збережено у `ai/LAB_04_AI_USAGE.md`.
+Конфігурація GitHub Actions у `.github/workflows/python-lab06.yml` запускає pytest,
+Ruff, створення wheel і CLI-перевірку на Ubuntu, Windows та macOS. Фактичні результати
+CI фіксуються лише після реального запуску workflow.
+
+Повний опис виконання: [REPORT.md](REPORT.md). Відомості про допомогу ШІ:
+[ai/LAB_06_AI_USAGE.md](ai/LAB_06_AI_USAGE.md).
