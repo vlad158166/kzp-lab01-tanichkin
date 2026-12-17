@@ -13,3 +13,15 @@ Thumbs.db
 
 # Local reports and screenshots are evidence, not public source files.
 out/
+
+# Python Lab 06 local output
+.venv/
+.venv-*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+lab06-python/reports/
