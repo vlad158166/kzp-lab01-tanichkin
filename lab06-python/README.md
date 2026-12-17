@@ -61,5 +61,20 @@ CLI приймає шлях до CSV і шлях до звіту:
 Успішний запуск повертає код 0. Помилка даних або файла повертає код 2 та
 пише зрозуміле повідомлення у stderr без приховування першопричини.
 
-Наступний checkpoint: збирання wheel, інсталяція в чисте середовище й повна
-документація перед GitHub CI.
+Checkpoint пакетування завершено; нижче наведені відтворювані команди.
+
+## Wheel у чистому середовищі
+
+Wheel створюється без додавання build або dist до Git:
+
+~~~bash
+.venv/bin/python -m build --wheel --outdir /tmp/lab06-wheel
+python -m venv .venv-wheel
+.venv-wheel/bin/python -m pip install --no-deps /tmp/lab06-wheel/kzp_lab06_tanichkin-1.0.0-py3-none-any.whl
+.venv-wheel/bin/python -m kzp_lab06.cli data/input.csv /tmp/lab06-wheel/summary.txt
+.venv-wheel/bin/kzp-lab06 data/input.csv /tmp/lab06-wheel/console-summary.txt
+~~~
+
+Реально перевірено wheel 1.0.0: обидва способи запуску формують однаковий
+звіт; invalid.csv завершується кодом 2. Наступний checkpoint додасть повну
+документацію й GitHub CI.
